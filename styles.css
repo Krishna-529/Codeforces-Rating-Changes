@@ -1,45 +1,60 @@
-/* ─── Δ Rating column header ─── */
+/* ─── Column header ─── */
 .cf-delta-header {
   text-align: center !important;
-  font-size: 0.85em;
-  padding: 4px 6px;
+  padding: 4px 8px;
   white-space: nowrap;
-  min-width: 3.5em;
 }
 
-/* ─── Δ Rating data cells ─── */
+/* ─── Data cell container ─── */
 .cf-delta-cell {
   text-align: center !important;
-  font-weight: bold;
-  font-size: 0.95em;
-  padding: 2px 6px;
+  padding: 2px 8px;
   white-space: nowrap;
+  animation: cfDeltaFadeIn 0.3s ease-in;
 }
 
-/* ─── Positive change (green) ─── */
+/* ─── Delta value: bold +/- number ─── */
+.cf-delta-value {
+  font-weight: bold;
+}
+
 .cf-delta-positive {
-  color: rgb(0, 128, 0);
+  color: #008000;
 }
 
-/* ─── Negative change (red) ─── */
 .cf-delta-negative {
-  color: rgb(200, 0, 0);
+  color: #c80000;
 }
 
-/* ─── Neutral / unavailable ─── */
-.cf-delta-neutral {
+.cf-delta-zero {
+  color: #808080;
+}
+
+/* ─── Unavailable / unrated ─── */
+.cf-delta-unavailable {
   color: #888;
-  font-weight: normal;
 }
 
-/* ─── Dark mode: OS-level preference ─── */
+/* ─── Rating bracket text ─── */
+.cf-delta-ratings {
+  font-size: 0.9em;
+}
+
+/* ─── Fade-in animation ─── */
+@keyframes cfDeltaFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─── Dark mode: OS-level ─── */
 @media (prefers-color-scheme: dark) {
-  .cf-delta-positive { color: #2ecc71; }
-  .cf-delta-negative { color: #e74c3c; }
-  .cf-delta-neutral  { color: #aaa; }
+  .cf-delta-positive    { color: #2ecc71; }
+  .cf-delta-negative    { color: #e74c3c; }
+  .cf-delta-zero        { color: #aaa; }
+  .cf-delta-unavailable { color: #aaa; }
 }
 
-/* ─── Dark mode: Codeforces dark theme (body class) ─── */
+/* ─── Dark mode: Codeforces dark theme class ─── */
 body.dark-mode .cf-delta-positive,
 .dark .cf-delta-positive {
   color: #2ecc71;
@@ -48,7 +63,9 @@ body.dark-mode .cf-delta-negative,
 .dark .cf-delta-negative {
   color: #e74c3c;
 }
-body.dark-mode .cf-delta-neutral,
-.dark .cf-delta-neutral {
+body.dark-mode .cf-delta-zero,
+body.dark-mode .cf-delta-unavailable,
+.dark .cf-delta-zero,
+.dark .cf-delta-unavailable {
   color: #aaa;
 }

@@ -1,100 +1,82 @@
 // Codeforces Rating Delta Extension
-// Adds a "Δ Rating" column to Codeforces contest standings pages.
+// Removes the * column and replaces it with a rich Delta Rating column
+// showing: +18 (1274 \u2192 1292) with CF-tier-colored ratings.
 (function () {
   'use strict';
 
-  var MARKER_CLASS = 'cf-delta-injected';
+  var MARKER = 'cf-delta-injected';
   var CACHE_PREFIX = 'cf_rating_delta_';
-  var LOG_PREFIX = '[CF Rating Delta]';
+  var LOG = '[CF Rating Delta]';
 
-  // ─── Extract contest ID from the current URL ───
+  // Rating color tiers (official Codeforces colors)
+  function getRatingColor(rating) {
+    if (rating >= 2400) return '#ff0000';
+    if (rating >= 2100) return '#ff8c00';
+    if (rating >= 1900) return '#aa00aa';
+    if (rating >= 1600) return '#0000ff';
+    if (rating >= 1400) return '#03a89e';
+    if (rating >= 1200) return '#008000';
+    return '#808080';
+  }
+
   function getContestId() {
     var m = window.location.pathname.match(/\/(contest|gym)\/(\d+)/);
     return m ? m[2] : null;
   }
 
-  // ─── Fetch rating changes from the CF API, with sessionStorage caching ───
   async function fetchRatingChanges(contestId) {
     var cacheKey = CACHE_PREFIX + contestId;
-
-    // Try cache first
     try {
       var cached = sessionStorage.getItem(cacheKey);
       if (cached) return JSON.parse(cached);
     } catch (_) {
       sessionStorage.removeItem(cacheKey);
     }
-
     try {
       var res = await fetch(
         'https://codeforces.com/api/contest.ratingChanges?contestId=' + contestId
       );
-
       if (!res.ok) {
-        console.warn(LOG_PREFIX, 'HTTP error', res.status);
+        console.warn(LOG, 'HTTP error', res.status);
         return null;
       }
-
       var json = await res.json();
-
       if (json.status !== 'OK') {
-        // Contest is unrated, hasn't ended, or another API error
-        console.warn(LOG_PREFIX, json.comment || 'API returned non-OK status');
+        console.warn(LOG, json.comment || 'API returned non-OK status');
         return null;
       }
-
-      // Build a case-insensitive lookup map: handle -> { delta, oldRating, newRating }
       var map = {};
       for (var i = 0; i < json.result.length; i++) {
-        var entry = json.result[i];
-        map[entry.handle.toLowerCase()] = {
-          delta: entry.newRating - entry.oldRating,
-          oldRating: entry.oldRating,
-          newRating: entry.newRating
+        var e = json.result[i];
+        map[e.handle.toLowerCase()] = {
+          delta: e.newRating - e.oldRating,
+          oldRating: e.oldRating,
+          newRating: e.newRating
         };
       }
-
-      try {
-        sessionStorage.setItem(cacheKey, JSON.stringify(map));
-      } catch (_) {
-        // sessionStorage full - proceed without caching
-      }
-
+      try { sessionStorage.setItem(cacheKey, JSON.stringify(map)); } catch (_) {}
       return map;
     } catch (err) {
-      console.error(LOG_PREFIX, 'Fetch failed:', err);
+      console.error(LOG, 'Fetch failed:', err);
       return null;
     }
   }
 
-  // ─── Find the column index at which to insert (after Penalty / Time) ───
-  function findInsertIndex(headerRow) {
-    var ths = headerRow.querySelectorAll('th');
-    for (var i = 0; i < ths.length; i++) {
-      var text = ths[i].textContent.trim().toLowerCase();
-      // Codeforces uses "Penalty" (ICPC-style) or "Time" (time-based scoring)
-      if (text === 'penalty' || text === 'time') {
-        return i + 1; // insert AFTER this column
-      }
+  function findColumnByText(headerRow, text) {
+    for (var i = 0; i < headerRow.children.length; i++) {
+      if (headerRow.children[i].textContent.trim() === text) return i;
     }
-    // Fallback: position 4 (after # | Who | = | Penalty)
-    return Math.min(4, ths.length);
+    return -1;
   }
 
-  // ─── Extract a user handle from a standings row ───
-  // Works for rated users (a.rated-user), unrated users, and plain profile links.
   function extractHandle(row) {
     var link = row.querySelector('td a[href*="/profile/"]');
     if (!link) return null;
-
-    // Parse handle from the href (more reliable than text content)
     var m = link.getAttribute('href').match(/\/profile\/([^/?#]+)/);
     if (m) return decodeURIComponent(m[1]);
-
     return link.textContent.trim() || null;
   }
 
-  // ─── Insert a cell element into a row at a given child index ───
   function insertCellAt(row, index, cell) {
     if (index < row.children.length) {
       row.insertBefore(cell, row.children[index]);
@@ -103,45 +85,69 @@
     }
   }
 
-  // ─── Build a <td> populated with the rating delta for a handle ───
   function buildDeltaCell(handle, ratingMap) {
     var td = document.createElement('td');
     td.className = 'cf-delta-cell';
-
     var data = handle && ratingMap ? ratingMap[handle.toLowerCase()] : null;
 
     if (!data) {
-      td.textContent = '\u2014'; // em dash
-      td.classList.add('cf-delta-neutral');
+      td.textContent = '\u2014';
+      td.classList.add('cf-delta-unavailable');
       return td;
     }
 
-    // Tooltip showing old -> new rating
     td.title = data.oldRating + ' \u2192 ' + data.newRating;
 
+    // Delta value span: +18 or -14
+    var deltaSpan = document.createElement('span');
+    deltaSpan.className = 'cf-delta-value';
     if (data.delta > 0) {
-      td.textContent = '+' + data.delta;
-      td.classList.add('cf-delta-positive');
+      deltaSpan.textContent = '+' + data.delta;
+      deltaSpan.classList.add('cf-delta-positive');
     } else if (data.delta < 0) {
-      td.textContent = String(data.delta);
-      td.classList.add('cf-delta-negative');
+      deltaSpan.textContent = String(data.delta);
+      deltaSpan.classList.add('cf-delta-negative');
     } else {
-      td.textContent = '0';
-      td.classList.add('cf-delta-neutral');
+      deltaSpan.textContent = '0';
+      deltaSpan.classList.add('cf-delta-zero');
     }
+    td.appendChild(deltaSpan);
+
+    // Ratings span: (1274 -> 1292) with colored values
+    var wrap = document.createElement('span');
+    wrap.className = 'cf-delta-ratings';
+    wrap.appendChild(document.createTextNode(' ('));
+
+    var oldSpan = document.createElement('span');
+    oldSpan.className = 'cf-delta-old';
+    oldSpan.textContent = String(data.oldRating);
+    oldSpan.style.color = getRatingColor(data.oldRating);
+    oldSpan.style.fontWeight = 'bold';
+    wrap.appendChild(oldSpan);
+
+    wrap.appendChild(document.createTextNode(' \u2192 '));
+
+    var newSpan = document.createElement('span');
+    newSpan.className = 'cf-delta-new';
+    newSpan.textContent = String(data.newRating);
+    newSpan.style.color = getRatingColor(data.newRating);
+    newSpan.style.fontWeight = 'bold';
+    wrap.appendChild(newSpan);
+
+    wrap.appendChild(document.createTextNode(')'));
+    td.appendChild(wrap);
 
     return td;
   }
 
-  // ─── Main injection: add the Delta Rating column to the standings table ───
-  function injectColumn(ratingMap) {
+  function modifyTable(ratingMap) {
     var table = document.querySelector('table.standings');
-    if (!table || table.classList.contains(MARKER_CLASS)) return;
+    if (!table || table.classList.contains(MARKER)) return;
 
     var rows = table.querySelectorAll('tr');
     if (rows.length < 2) return;
 
-    // Locate the header row (first row containing <th> elements)
+    // Find header row
     var headerRow = null;
     var headerIdx = -1;
     for (var i = 0; i < rows.length; i++) {
@@ -153,51 +159,76 @@
     }
     if (!headerRow) return;
 
-    var insertIdx = findInsertIndex(headerRow);
+    // Locate the * column and the = column
+    var starIdx = findColumnByText(headerRow, '*');
+    var eqIdx = findColumnByText(headerRow, '=');
+    var removingStar = starIdx !== -1;
 
-    // Mark the table to prevent duplicate injection on re-observation
-    table.classList.add(MARKER_CLASS);
+    // Determine insertion position
+    var insertIdx;
+    if (removingStar) {
+      insertIdx = starIdx; // replace * at its position
+    } else if (eqIdx !== -1) {
+      insertIdx = eqIdx + 1; // after = column
+    } else {
+      insertIdx = Math.min(3, headerRow.children.length);
+    }
 
-    // -- Insert header cell --
+    // Prevent duplicate injection
+    table.classList.add(MARKER);
+
+    // Header: remove * and insert Delta Rating
+    if (removingStar) {
+      headerRow.removeChild(headerRow.children[starIdx]);
+    }
     var th = document.createElement('th');
     th.className = 'top cf-delta-header';
     th.textContent = '\u0394 Rating';
     insertCellAt(headerRow, insertIdx, th);
 
-    // -- Process every other row --
+    // Process all other rows
     for (var r = 0; r < rows.length; r++) {
       if (r === headerIdx) continue;
-
       var row = rows[r];
       var handle = extractHandle(row);
 
       if (handle !== null) {
-        // User row - show the rating delta
+        // User row: remove * cell, insert delta cell
+        if (removingStar && starIdx < row.children.length) {
+          row.removeChild(row.children[starIdx]);
+        }
         insertCellAt(row, insertIdx, buildDeltaCell(handle, ratingMap));
+
       } else if (row.querySelector('td')) {
-        // Non-user row (footer, pagination, separators)
-        // Expand any colspan cell instead of adding a new cell
-        var cells = row.querySelectorAll('td');
-        var adjusted = false;
-        for (var c = 0; c < cells.length; c++) {
-          if (cells[c].colSpan > 1) {
-            cells[c].colSpan += 1;
-            adjusted = true;
-            break;
+        // Non-user row (footer, pagination, separator)
+        if (removingStar) {
+          // Removing 1 + adding 1 = net zero for colspan rows.
+          // For rows with individual cells, swap the old cell for an empty one.
+          if (starIdx < row.children.length && row.children[starIdx].colSpan <= 1) {
+            row.removeChild(row.children[starIdx]);
+            insertCellAt(row, insertIdx, document.createElement('td'));
+          }
+        } else {
+          // Pure column addition: expand a colspan or add an empty cell
+          var cells = row.querySelectorAll('td');
+          var adjusted = false;
+          for (var c = 0; c < cells.length; c++) {
+            if (cells[c].colSpan > 1) {
+              cells[c].colSpan += 1;
+              adjusted = true;
+              break;
+            }
+          }
+          if (!adjusted) {
+            insertCellAt(row, insertIdx, document.createElement('td'));
           }
         }
-        if (!adjusted) {
-          // No colspan - add an empty cell to preserve alignment
-          insertCellAt(row, insertIdx, document.createElement('td'));
-        }
       }
-      // Rows with only <th> (secondary header rows) are skipped naturally
     }
 
-    console.log(LOG_PREFIX, 'Column injected');
+    console.log(LOG, 'Table modified');
   }
 
-  // ─── Simple debounce helper ───
   function debounce(fn, ms) {
     var timer;
     return function () {
@@ -206,36 +237,34 @@
     };
   }
 
-  // ─── Entry point ───
   async function main() {
     var contestId = getContestId();
     if (!contestId) return;
 
-    console.log(LOG_PREFIX, 'Detected contest', contestId);
+    console.log(LOG, 'Detected contest', contestId);
 
     var ratingMap = await fetchRatingChanges(contestId);
-
     if (!ratingMap) {
-      console.log(LOG_PREFIX, 'No rating data (contest may be unrated or still running)');
+      console.log(LOG, 'No rating data (contest may be unrated or still running)');
     }
 
-    // Initial injection (ratingMap may be null - column shows em-dash for every user)
-    injectColumn(ratingMap);
+    // Initial table modification
+    modifyTable(ratingMap);
 
-    // Observe the standings container for AJAX-driven page changes (pagination, filters)
+    // Observe for AJAX page changes (pagination, filters)
     var container =
       document.querySelector('.datatable') ||
       document.querySelector('.standings');
 
     if (container) {
-      var debouncedInject = debounce(function () {
+      var recheck = debounce(function () {
         var tbl = document.querySelector('table.standings');
-        if (tbl && !tbl.classList.contains(MARKER_CLASS)) {
-          injectColumn(ratingMap);
+        if (tbl && !tbl.classList.contains(MARKER)) {
+          modifyTable(ratingMap);
         }
       }, 300);
 
-      new MutationObserver(debouncedInject).observe(container, {
+      new MutationObserver(recheck).observe(container, {
         childList: true,
         subtree: true
       });
