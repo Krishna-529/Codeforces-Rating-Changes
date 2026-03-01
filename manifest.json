@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Codeforces Rating Delta",
+  "version": "1.0",
+  "description": "Shows rating change (Δ) for each user on Codeforces contest standings pages.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://codeforces.com/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://codeforces.com/contest/*/standings*",
+        "https://codeforces.com/gym/*/standings*"
+      ],
+      "css": ["styles.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

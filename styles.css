@@ -1,0 +1,54 @@
+/* ─── Δ Rating column header ─── */
+.cf-delta-header {
+  text-align: center !important;
+  font-size: 0.85em;
+  padding: 4px 6px;
+  white-space: nowrap;
+  min-width: 3.5em;
+}
+
+/* ─── Δ Rating data cells ─── */
+.cf-delta-cell {
+  text-align: center !important;
+  font-weight: bold;
+  font-size: 0.95em;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+/* ─── Positive change (green) ─── */
+.cf-delta-positive {
+  color: rgb(0, 128, 0);
+}
+
+/* ─── Negative change (red) ─── */
+.cf-delta-negative {
+  color: rgb(200, 0, 0);
+}
+
+/* ─── Neutral / unavailable ─── */
+.cf-delta-neutral {
+  color: #888;
+  font-weight: normal;
+}
+
+/* ─── Dark mode: OS-level preference ─── */
+@media (prefers-color-scheme: dark) {
+  .cf-delta-positive { color: #2ecc71; }
+  .cf-delta-negative { color: #e74c3c; }
+  .cf-delta-neutral  { color: #aaa; }
+}
+
+/* ─── Dark mode: Codeforces dark theme (body class) ─── */
+body.dark-mode .cf-delta-positive,
+.dark .cf-delta-positive {
+  color: #2ecc71;
+}
+body.dark-mode .cf-delta-negative,
+.dark .cf-delta-negative {
+  color: #e74c3c;
+}
+body.dark-mode .cf-delta-neutral,
+.dark .cf-delta-neutral {
+  color: #aaa;
+}
